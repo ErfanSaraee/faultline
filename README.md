@@ -77,3 +77,103 @@ FastAPI REST API (/api/v1)
         ├──► 4-Tier Diagnosis Engine (Facts ──► Rules ──► Unconfirmed Hypotheses ──► Human Confirmation)
         ├──► Regression Suite & Release Gate (Candidate ──► Human Approval ──► Release Verdict)
         └──► Redaction & Telemetry (PayloadRedactor + PostgreSQL + OpenTelemetry)
+```
+
+<details>
+<summary><strong>End-to-End 15-Step Workflow (click to expand)</strong></summary>
+
+1. Create a **Project** workspace isolating agents, scenarios, runs, and regression suites.
+2. Register a versioned **AgentConfig** (`langgraph` or `mock` adapter).
+3. Define task prompt, fixture tool responses, and explicit assertions.
+4. Create a versioned **ScenarioDefinition** with fault rules and safety constraints (`allow_live_external_actions=False`, `max_steps`).
+5. Execute a **Baseline Run** to capture healthy `TraceEvent` steps.
+6. Run a **Fault-Injected Experiment** (`run_mode="fault_injected"`).
+7. Inspect redacted step inputs, outputs, latencies, and token counts.
+8. Evaluate runs against assertions, tool correctness, retries, latency, and USD cost.
+9. Compare baseline vs. fault-injected runs to quantify degradation.
+10. Test **Recovery Policies** (`run_mode="recovery"`) with bounded retries or `fallback_tool_map`.
+11. Generate a **4-Tier Diagnosis** report and submit human root-cause confirmation.
+12. Create a `candidate` regression test from the confirmed failure.
+13. Review and mark the regression case `approved`.
+14. Execute the regression suite against an updated agent config or recovery policy.
+15. Enforce the **Release Gate** (`approved` or `rejected`) against SLA thresholds.
+
+</details>
+
+---
+
+## Repository Structure
+
+```text
+faultline/
+├── src/faultline/      # FastAPI app, execution/fault/recovery/eval/replay/diagnosis engines, redactor
+├── tests/              # Automated test suite (46 tests via pytest-asyncio & HTTPX)
+├── migrations/         # Alembic async database migrations
+├── frontend/           # React 18 + TypeScript + Vite workbench UI
+├── docs/assets/        # Workbench walkthrough screenshots
+├── .github/workflows/  # CI pipeline (pytest, ruff, mypy)
+├── Dockerfile
+└── .env.example
+```
+
+---
+
+## Quickstart
+
+### Prerequisites
+- Python `3.12+` and `uv`
+- Docker (for PostgreSQL via Docker Compose) — *not required to run the isolated test suite*
+- Node.js & npm (for the React workbench UI)
+
+### 1. Clone & Configure
+
+```bash
+git clone https://github.com/ErfanSaraee/faultline.git
+cd faultline
+cp .env.example .env
+uv sync
+```
+
+### 2. Run Verification Suite (No External Services Required)
+
+Tests run in isolation with `aiosqlite` (46 tests), followed by `ruff` and strict `mypy`:
+
+```bash
+uv run pytest -v
+uv run ruff check .
+uv run mypy src tests
+```
+
+### 3. Run API & Frontend Workbench Locally
+
+```bash
+docker compose up -d postgres
+uv run alembic upgrade head
+uv run uvicorn faultline.api.app:app --reload --port 8000
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+- **Workbench UI:** `http://localhost:5173`
+- **OpenAPI Docs:** `[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)`
+
+---
+
+## Tech Stack
+
+- **Backend & Storage:** Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.x (Async), Alembic, PostgreSQL (`asyncpg`), `aiosqlite` (tests)
+- **Agents & Observability:** `LangGraph` (`StateGraph`), `AgentAdapter` interface, OpenTelemetry SDK
+- **Frontend:** React 18, TypeScript, Vite
+- **Quality Gates:** `uv`, `pytest` (`pytest-asyncio`, `httpx`), `ruff`, `mypy --strict`, Docker Compose, GitHub Actions
+
+---
+
+## License
+
+MIT — Created by **Erfan Saraee**.
